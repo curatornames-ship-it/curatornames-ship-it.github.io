@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Большой чек</title>
+<meta name="description" content="Соревнование посетителей кофейни: у кого самый крупный чек. Отсканируйте QR-код на кассовом чеке и попадите в рейтинг.">
+<meta name="theme-color" content="#12302b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312302b'/%3E%3Cpath d='M18 12h28v40l-4-3-5 3-5-3-5 3-5-3-4 3z' fill='%23faf8f2'/%3E%3Crect x='24' y='21' width='16' height='3' fill='%2312302b'/%3E%3Crect x='24' y='29' width='16' height='3' fill='%23f2a33a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="top">
+  <h1 class="brand">Большой чек</h1>
+  <p class="shop" id="shopName"></p>
+  <p class="demo-flag" id="demoFlag" hidden>Демо-режим: данные хранятся только в этом браузере</p>
+</header>
+
+<main class="layout">
+
+  <!-- Рейтинг: длинный чек из кассы -->
+  <section class="receipt" aria-labelledby="boardTitle">
+    <div class="receipt-body">
+      <h2 id="boardTitle" class="receipt-title">Рейтинг крупных чеков</h2>
+      <p class="receipt-sub">один лучший чек на человека</p>
+      <div class="dash" aria-hidden="true"></div>
+      <ol class="board" id="board" aria-live="polite"></ol>
+      <p class="empty" id="boardEmpty" hidden>Пока никого нет. Первый отсканированный чек сразу окажется на первом месте.</p>
+      <p class="empty" id="boardError" hidden>Не удалось загрузить рейтинг. Проверьте интернет и обновите страницу.</p>
+      <div class="dash" aria-hidden="true"></div>
+      <p class="receipt-foot">Спасибо, что берёте больше</p>
+    </div>
+    <div class="zigzag" aria-hidden="true"></div>
+  </section>
+
+  <!-- Действия -->
+  <section class="panel" aria-live="polite">
+
+    <!-- Гость -->
+    <div id="guest">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tabLogin" aria-selected="true" aria-controls="formLogin">Войти</button>
+        <button role="tab" id="tabReg" aria-selected="false" aria-controls="formReg">Регистрация</button>
+      </div>
+
+      <form id="formLogin" class="form" novalidate>
+        <label>Телефон
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 123-45-67" required>
+        </label>
+        <label>PIN-код из 4 цифр
+          <input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••" required>
+        </label>
+        <p class="msg" data-msg role="alert"></p>
+        <button class="btn" type="submit">Войти</button>
+      </form>
+
+      <form id="formReg" class="form" novalidate hidden>
+        <label>Имя в рейтинге
+          <input name="name" type="text" maxlength="30" autocomplete="nickname" placeholder="Как вас показывать" required>
+        </label>
+        <label>Телефон
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 123-45-67" required>
+        </label>
+        <label>Придумайте PIN-код из 4 цифр
+          <input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••" required>
+        </label>
+        <p class="hint">Телефон нужен, чтобы чеки не путались между гостями. В рейтинге виден только ваш ник и последние 4 цифры номера.</p>
+        <p class="msg" data-msg role="alert"></p>
+        <button class="btn" type="submit">Зарегистрироваться</button>
+      </form>
+    </div>
+
+    <!-- Игрок -->
+    <div id="player" hidden>
+      <div class="me">
+        <div>
+          <p class="me-name" id="meName"></p>
+          <p class="me-phone" id="mePhone"></p>
+        </div>
+        <button class="link" id="logout" type="button">Выйти</button>
+      </div>
+
+      <dl class="stats">
+        <div><dt>Лучший чек</dt><dd id="stBest">—</dd></div>
+        <div><dt>Место</dt><dd id="stRank">—</dd></div>
+        <div><dt>Чеков сдано</dt><dd id="stCount">0</dd></div>
+      </dl>
+
+      <button class="btn big" id="scanBtn" type="button">Сканировать чек</button>
+
+      <div class="scanner" id="scanner" hidden>
+        <div class="video-wrap">
+          <video id="video" playsinline muted></video>
+          <div class="frame" aria-hidden="true"></div>
+        </div>
+        <p class="hint">Наведите камеру на QR-код внизу кассового чека.</p>
+        <button class="btn ghost" id="scanStop" type="button">Закрыть камеру</button>
+      </div>
+
+      <div class="alt">
+        <label class="btn ghost file">Загрузить фото чека
+          <input id="photo" type="file" accept="image/*">
+        </label>
+        <details>
+          <summary>Вставить данные QR вручную</summary>
+          <form id="formRaw" class="form" novalidate>
+            <textarea name="raw" rows="3" placeholder="t=20261210T1405&amp;s=1250.00&amp;fn=…&amp;i=…&amp;fp=…&amp;n=1"></textarea>
+            <button class="btn ghost" type="submit">Отправить</button>
+          </form>
+        </details>
+      </div>
+
+      <div class="result" id="result" hidden role="status"></div>
+
+      <h3 class="sub">Ваши последние чеки</h3>
+      <ul class="recent" id="recent"></ul>
+      <p class="empty small" id="recentEmpty">Пока ни одного. Сканируйте первый.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Чек должен быть свежим (не старше суток) и оплаченным в этой кофейне. Один чек засчитывается один раз.</p>
+</footer>
+
+<canvas id="grab" hidden></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="js/config.js"></script>
+<script src="js/receipt.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
